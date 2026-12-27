@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#050a14">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Block Blast 3D — POV Tangan</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1b33'/%3E%3Crect x='9' y='9' width='21' height='21' rx='5' fill='%2355d6ff'/%3E%3Crect x='34' y='9' width='21' height='21' rx='5' fill='%23ffb347'/%3E%3Crect x='9' y='34' width='21' height='21' rx='5' fill='%23ff6b81'/%3E%3Crect x='34' y='34' width='21' height='21' rx='5' fill='%2373e06a'/%3E%3C/svg%3E">
 <style>
 :root{
   --ink:#f2f7ff; --muted:#93a9c9; --amber:#ffb347; --amber2:#ff8a2a; --cyan:#4fd2ff;
@@ -1279,16 +1280,17 @@ var BB = (function () {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       Sfx.ensure();
-      if (G.selected === idx) { deselect(); return; }
-      selectPiece(idx);
-      cardDrag = { id: e.pointerId, idx: idx, x0: e.clientX, y0: e.clientY, moved: false };
+      /* kartu yang sudah kepilih: tap tanpa geser = batal, tapi kalau digeser tetap bisa di-drag */
+      var tapOff = G.selected === idx;
+      if (!tapOff) selectPiece(idx);
+      cardDrag = { id: e.pointerId, idx: idx, x0: e.clientX, y0: e.clientY, moved: false, tapOff: tapOff };
       try { el.setPointerCapture(e.pointerId); } catch (err) {}
     }, { passive: false });
 
     el.addEventListener('pointermove', function (e) {
       if (!cardDrag || cardDrag.id !== e.pointerId) return;
       if (!cardDrag.moved && Math.sqrt((e.clientX - cardDrag.x0) * (e.clientX - cardDrag.x0) + (e.clientY - cardDrag.y0) * (e.clientY - cardDrag.y0)) < 12) return;
-      cardDrag.moved = true;
+      cardDrag.moved = true; cardDrag.tapOff = false;
       var cell = pickCell(e.clientX, e.clientY);
       if (cell) hoverFromCell(cell);
     });
@@ -1303,6 +1305,8 @@ var BB = (function () {
         if (G.state === 'play' && !G.busy && G.selected === d.idx && G.hover) {
           if (G.hoverValid) place(); else deny();
         }
+      } else if (d.tapOff) {
+        deselect();
       }
     }
     el.addEventListener('pointerup', function (e) { endCard(e, false); });
