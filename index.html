@@ -1,0 +1,1432 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050a14">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Block Blast 3D — POV Tangan</title>
+<style>
+:root{
+  --ink:#f2f7ff; --muted:#93a9c9; --amber:#ffb347; --amber2:#ff8a2a; --cyan:#4fd2ff;
+  --panel:rgba(10,20,40,.72); --line:rgba(120,180,255,.22);
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#04070f;color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body{position:fixed;inset:0;overscroll-behavior:none;touch-action:none}
+#app{position:absolute;inset:0;overflow:hidden;background:#050a14}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#vignette{position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:radial-gradient(120% 80% at 50% 42%,rgba(0,0,0,0) 52%,rgba(2,5,12,.58) 100%)}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:5}
+.top{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;
+  padding:calc(10px + var(--safe-t)) 12px 0 16px;gap:10px}
+.scorebox{display:flex;flex-direction:column;gap:1px;padding-top:2px;min-width:0}
+.lbl{font-size:10.5px;font-weight:800;letter-spacing:.16em;color:var(--muted)}
+#score{font-size:clamp(30px,9vw,40px);font-weight:900;line-height:1.05;letter-spacing:-.01em;
+  font-variant-numeric:tabular-nums;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+#score.bump{animation:bump .24s ease-out}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.16);color:#ffd27a}100%{transform:scale(1)}}
+#best{font-size:12.5px;font-weight:800;color:#ffd27a;letter-spacing:.03em;font-variant-numeric:tabular-nums}
+#combo{margin-top:4px;padding:2px 9px;border-radius:999px;width:max-content;
+  background:linear-gradient(90deg,#ffb347,#ff7a3d);color:#2a1400;font-weight:900;font-size:11.5px;letter-spacing:.05em}
+#combo[hidden]{display:none}
+.btns{display:flex;gap:8px;flex:0 0 auto}
+.iconbtn{pointer-events:auto;width:44px;height:44px;border-radius:14px;border:1.5px solid var(--line);
+  background:var(--panel);color:var(--ink);display:grid;place-items:center;padding:0;cursor:pointer}
+.iconbtn:active{transform:scale(.93)}
+.iconbtn svg{width:22px;height:22px;display:block}
+#tray{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:9px;
+  padding:26px 10px calc(8px + var(--safe-b));pointer-events:none;
+  background:linear-gradient(to top,rgba(3,7,16,.95) 0%,rgba(3,7,16,.74) 48%,rgba(3,7,16,0) 100%)}
+.hint{margin:0;font-size:13.5px;font-weight:700;color:#cfe0f7;text-align:center;line-height:1.3;
+  padding:6px 12px;border-radius:999px;background:rgba(8,18,38,.62);border:1px solid rgba(120,180,255,.14);max-width:96%}
+.hint.warn{color:#ffd9a4;border-color:rgba(255,160,80,.45);background:rgba(60,26,8,.66)}
+.hint.good{color:#b7ffd4;border-color:rgba(90,255,160,.4);background:rgba(8,50,28,.6)}
+.hint.nudge{animation:nudge .32s ease-out}
+@keyframes nudge{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}55%{transform:translateX(5px)}80%{transform:translateX(-3px)}}
+.cards{display:flex;gap:10px;justify-content:center;align-items:flex-end;height:100px;pointer-events:none}
+.card{pointer-events:auto;position:relative;width:86px;height:86px;border-radius:20px;
+  border:1.5px solid rgba(120,180,255,.24);background:rgba(14,28,54,.8);display:grid;place-items:center;padding:0;cursor:pointer;
+  transition:transform .16s cubic-bezier(.2,.8,.2,1),border-color .16s,background .16s,opacity .2s;touch-action:none}
+.card .mini{display:grid;gap:2px}
+.card .mc{width:var(--cs);height:var(--cs);border-radius:calc(var(--cs)*.28);background:var(--c);
+  box-shadow:inset 0 -2px 0 rgba(0,0,0,.24),inset 0 2px 0 rgba(255,255,255,.3)}
+.card.sel{transform:translateY(-12px) scale(1.05);border-color:var(--amber);background:rgba(30,52,92,.94);
+  box-shadow:0 0 0 3px rgba(255,179,71,.22),0 12px 22px rgba(0,0,0,.45)}
+.card.used{opacity:.2;transform:scale(.88);pointer-events:none}
+.card.deny{animation:deny .3s ease-out}
+@keyframes deny{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px) rotate(-2deg)}60%{transform:translateX(5px) rotate(2deg)}85%{transform:translateX(-3px)}}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.pop{position:absolute;transform:translate(-50%,-50%);font-weight:900;font-size:22px;color:#ffe08a;
+  text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 14px rgba(255,170,60,.35);white-space:nowrap;
+  animation:pop .95s ease-out forwards;font-variant-numeric:tabular-nums}
+.pop.big{font-size:29px;color:#fff}
+.pop.combo{color:#ffd23f;font-size:20px;letter-spacing:.03em}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-40%) scale(.7)}
+  14%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}
+  30%{transform:translate(-50%,-58%) scale(1)}100%{opacity:0;transform:translate(-50%,-160%) scale(.95)}}
+.ov{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:22px;
+  background:radial-gradient(90% 70% at 50% 45%,rgba(8,18,38,.84),rgba(3,6,13,.95))}
+.ov[hidden]{display:none}
+#boot{z-index:30}
+.panel{width:min(420px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+.title{font-size:clamp(38px,12vw,54px);font-weight:900;letter-spacing:-.02em;line-height:.92;margin:0}
+.title .d3{color:var(--amber);display:inline-block;transform:rotate(-5deg) translateY(-2px)}
+.kicker{font-size:11px;font-weight:800;letter-spacing:.22em;color:var(--cyan)}
+.sub{color:#cfe0f7;font-size:15px;line-height:1.45;margin:0;max-width:32ch}
+.howto{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;text-align:left;width:100%;max-width:330px}
+.howto li{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#dbe8fa;line-height:1.35;
+  background:rgba(16,32,60,.55);border:1px solid rgba(120,180,255,.14);border-radius:14px;padding:9px 12px}
+.howto b{flex:0 0 auto;width:22px;height:22px;border-radius:7px;background:var(--amber);color:#2a1400;
+  font-weight:900;font-size:12.5px;display:grid;place-items:center;margin-top:1px}
+.btn{pointer-events:auto;border:0;border-radius:18px;padding:0 22px;height:56px;min-width:220px;font-weight:900;font-size:18px;
+  font-family:inherit;color:#2a1400;background:linear-gradient(180deg,#ffc766,#ff9a33);
+  box-shadow:0 6px 0 #a4520f,0 12px 24px rgba(0,0,0,.4);cursor:pointer}
+.btn:active{transform:translateY(3px);box-shadow:0 3px 0 #a4520f}
+.btn.ghost{background:rgba(18,34,64,.85);color:var(--ink);box-shadow:0 0 0 1.5px var(--line) inset;height:48px;font-size:15px;min-width:180px}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.bigScore{font-size:clamp(56px,18vw,84px);font-weight:900;line-height:1;color:var(--amber);
+  font-variant-numeric:tabular-nums;text-shadow:0 6px 0 rgba(0,0,0,.35)}
+.bestline{font-size:14px;color:#cfe0f7;font-weight:700}
+.newbest{display:inline-block;background:#37e08b;color:#04240f;font-weight:900;font-size:12px;
+  padding:3px 10px;border-radius:999px;letter-spacing:.04em}
+.newbest[hidden]{display:none}
+.spinner{width:38px;height:38px;border-radius:50%;border:4px solid rgba(120,180,255,.2);border-top-color:var(--amber);
+  animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#boot-msg{margin:0;font-size:14.5px;color:#cfe0f7;line-height:1.45;max-width:34ch}
+#boot-extra{display:flex;flex-direction:column;align-items:center;gap:10px}
+#boot-extra[hidden]{display:none}
+#boot-retry[hidden]{display:none}
+.smallnote{font-size:11.5px;color:var(--muted);line-height:1.4;max-width:34ch;margin:0}
+@media (max-height:640px){
+  .title{font-size:clamp(30px,10vw,40px)}
+  .howto li{font-size:12.5px;padding:6px 10px}
+  .panel{gap:10px}
+  .btn{height:48px;font-size:16px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene" aria-label="Arena papan Block Blast 3D"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud">
+    <div class="top">
+      <div class="scorebox">
+        <div class="lbl">SKOR</div>
+        <div id="score">0</div>
+        <div id="best">TERBAIK 0</div>
+        <div id="combo" hidden>COMBO ×2</div>
+      </div>
+      <div class="btns">
+        <button class="iconbtn" id="btn-sound" type="button" aria-label="Nyalakan atau matikan suara"></button>
+        <button class="iconbtn" id="btn-restart" type="button" aria-label="Mulai ulang permainan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="fx"></div>
+    <div id="tray">
+      <p class="hint" id="hint">Pilih blok di bawah, lalu tap sel di papan</p>
+      <div class="cards">
+        <button class="card" id="card0" type="button" aria-label="Blok 1"><span class="mini"></span></button>
+        <button class="card" id="card1" type="button" aria-label="Blok 2"><span class="mini"></span></button>
+        <button class="card" id="card2" type="button" aria-label="Blok 3"><span class="mini"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ov" id="ov-start" hidden>
+    <div class="panel">
+      <div class="kicker">POV TANGAN · PAPAN BERDIRI</div>
+      <h1 class="title">BLOCK<br>BLAST <span class="d3">3D</span></h1>
+      <ul class="howto">
+        <li><b>1</b><span>Tap blok di <b style="width:auto;height:auto;background:none;color:var(--amber);border-radius:0;font-size:inherit;display:inline;padding:0;margin:0">rak bawah</b>, tangan kamu bakal ngangkat bloknya.</span></li>
+        <li><b>2</b><span>Tap sel di papan buat naruh — kotak hijau artinya pas, merah artinya nggak muat. Bisa juga digeser (drag) terus dilepas.</span></li>
+        <li><b>3</b><span>Baris atau kolom yang penuh bakal jebol. Beruntun = combo, skornya makin gede.</span></li>
+        <li><b>4</b><span>Tarik layar di luar papan buat tolah-toleh. Kalau nggak ada blok yang muat, game selesai.</span></li>
+      </ul>
+      <div class="bestline" id="start-best" hidden>Rekor kamu: 0</div>
+      <button class="btn" id="btn-start" type="button">Mulai Main</button>
+    </div>
+  </div>
+
+  <div class="ov" id="ov-over" hidden>
+    <div class="panel">
+      <div class="kicker">GAME OVER</div>
+      <h2 class="title" style="font-size:clamp(28px,9vw,40px)">PAPAN PENUH!</h2>
+      <p class="sub">Nggak ada blok tersisa yang muat. Hasil kamu:</p>
+      <div class="bigScore" id="final-score">0</div>
+      <div class="bestline" id="final-best">Terbaik: 0</div>
+      <div class="newbest" id="new-best" hidden>REKOR BARU!</div>
+      <div class="btnrow">
+        <button class="btn" id="btn-again" type="button">Main Lagi</button>
+        <button class="btn ghost" id="btn-peek" type="button">Lihat Papan Dulu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ov" id="ov-confirm" hidden>
+    <div class="panel">
+      <div class="kicker">ULANGI PERMAINAN?</div>
+      <p class="sub">Skor di ronde ini bakal hilang. Rekor tetap aman.</p>
+      <div class="btnrow">
+        <button class="btn" id="btn-confirm-yes" type="button">Ya, Ulang</button>
+        <button class="btn ghost" id="btn-confirm-no" type="button">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ov" id="boot">
+    <div class="panel">
+      <div class="spinner" id="boot-spin"></div>
+      <p id="boot-msg">Menyiapkan arena 3D…</p>
+      <div id="boot-extra" hidden>
+        <p class="smallnote" id="boot-note"></p>
+        <button class="btn ghost" id="boot-retry" type="button" hidden>Coba Lagi</button>
+      </div>
+    </div>
+  </div>
+</div>
+<noscript><p style="padding:24px;color:#fff">Game ini butuh JavaScript. Aktifkan dulu di browser.</p></noscript>
+<script>
+/*==LOGIC_START==*/
+/* Logika murni Block Blast 3D (tanpa DOM/Three.js) — dipakai game & bisa dites di Node. */
+var BB = (function () {
+  'use strict';
+
+  var SIZE = 8;
+  var COLORS = ['#ff5d73', '#ffb03a', '#7be36b', '#36d3ff', '#5b8cff', '#b07cff', '#ff74c8', '#2fe0c0'];
+
+  /* ---------- bentuk blok ---------- */
+  function norm(cells) {
+    var minR = 1e9, minC = 1e9, i;
+    for (i = 0; i < cells.length; i++) {
+      if (cells[i][0] < minR) minR = cells[i][0];
+      if (cells[i][1] < minC) minC = cells[i][1];
+    }
+    var out = cells.map(function (p) { return [p[0] - minR, p[1] - minC]; });
+    out.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    return out;
+  }
+  function keyOf(cells) {
+    return cells.map(function (p) { return p[0] + ',' + p[1]; }).join(';');
+  }
+  function rot90(cells) {
+    var maxR = 0;
+    cells.forEach(function (p) { if (p[0] > maxR) maxR = p[0]; });
+    return norm(cells.map(function (p) { return [p[1], maxR - p[0]]; }));
+  }
+  function mirrorH(cells) {
+    var maxC = 0;
+    cells.forEach(function (p) { if (p[1] > maxC) maxC = p[1]; });
+    return norm(cells.map(function (p) { return [p[0], maxC - p[1]]; }));
+  }
+  function allVariants(base, mirror) {
+    var seen = {}, out = [], queue = [norm(base)];
+    while (queue.length) {
+      var cur = queue.shift();
+      var k = keyOf(cur);
+      if (seen[k]) continue;
+      seen[k] = true;
+      out.push(cur);
+      queue.push(rot90(cur));
+      if (mirror) queue.push(mirrorH(cur));
+    }
+    return out;
+  }
+
+  var SHAPES = [];
+  function addShape(id, base, weight, mirror) {
+    var variants = allVariants(base, !!mirror);
+    variants.forEach(function (cells, vi) {
+      var rows = 0, cols = 0;
+      cells.forEach(function (p) {
+        if (p[0] + 1 > rows) rows = p[0] + 1;
+        if (p[1] + 1 > cols) cols = p[1] + 1;
+      });
+      SHAPES.push({
+        id: id + ':' + vi,
+        cells: cells,
+        rows: rows,
+        cols: cols,
+        area: cells.length,
+        weight: weight / variants.length
+      });
+    });
+  }
+
+  addShape('1x1', [[0, 0]], 5.0);
+  addShape('1x2', [[0, 0], [0, 1]], 6.0);
+  addShape('1x3', [[0, 0], [0, 1], [0, 2]], 5.0);
+  addShape('1x4', [[0, 0], [0, 1], [0, 2], [0, 3]], 3.6);
+  addShape('1x5', [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]], 1.0);
+  addShape('2x2', [[0, 0], [0, 1], [1, 0], [1, 1]], 6.0);
+  addShape('2x3', [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]], 3.0);
+  addShape('3x3', [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]], 1.3);
+  addShape('L3', [[0, 0], [0, 1], [1, 0]], 3.2);
+  addShape('L4', [[0, 0], [1, 0], [2, 0], [2, 1]], 2.4, true);
+  addShape('T4', [[0, 0], [0, 1], [0, 2], [1, 1]], 2.0);
+  addShape('S4', [[0, 1], [0, 2], [1, 0], [1, 1]], 1.8, true);
+
+  /* ---------- papan ---------- */
+  function newBoard() {
+    var b = [], r, c;
+    for (r = 0; r < SIZE; r++) {
+      var row = [];
+      for (c = 0; c < SIZE; c++) row.push(0);
+      b.push(row);
+    }
+    return b;
+  }
+  function cloneBoard(b) {
+    return b.map(function (row) { return row.slice(); });
+  }
+  function inBounds(r, c) {
+    return r >= 0 && c >= 0 && r < SIZE && c < SIZE;
+  }
+  function canPlace(board, shape, r, c) {
+    for (var i = 0; i < shape.cells.length; i++) {
+      var rr = r + shape.cells[i][0], cc = c + shape.cells[i][1];
+      if (rr < 0 || cc < 0 || rr >= SIZE || cc >= SIZE) return false;
+      if (board[rr][cc] !== 0) return false;
+    }
+    return true;
+  }
+  function fullLines(board) {
+    var rows = [], cols = [], r, c, ok;
+    for (r = 0; r < SIZE; r++) {
+      ok = true;
+      for (c = 0; c < SIZE; c++) if (!board[r][c]) { ok = false; break; }
+      if (ok) rows.push(r);
+    }
+    for (c = 0; c < SIZE; c++) {
+      ok = true;
+      for (r = 0; r < SIZE; r++) if (!board[r][c]) { ok = false; break; }
+      if (ok) cols.push(c);
+    }
+    return { rows: rows, cols: cols };
+  }
+
+  /* Cek penempatan tanpa mengubah papan: sel terisi, baris/kolom penuh, sel yang bakal hancur. */
+  function analyzePlacement(board, shape, r, c) {
+    if (!canPlace(board, shape, r, c)) return null;
+    var tmp = cloneBoard(board), placed = [], i, rr, cc;
+    for (i = 0; i < shape.cells.length; i++) {
+      rr = r + shape.cells[i][0]; cc = c + shape.cells[i][1];
+      tmp[rr][cc] = 1;
+      placed.push([rr, cc]);
+    }
+    var fl = fullLines(tmp);
+    var seen = {}, cleared = [];
+    for (i = 0; i < fl.rows.length; i++) {
+      rr = fl.rows[i];
+      for (cc = 0; cc < SIZE; cc++) {
+        if (!seen[rr + ',' + cc]) { seen[rr + ',' + cc] = 1; cleared.push([rr, cc]); }
+      }
+    }
+    for (i = 0; i < fl.cols.length; i++) {
+      cc = fl.cols[i];
+      for (rr = 0; rr < SIZE; rr++) {
+        if (!seen[rr + ',' + cc]) { seen[rr + ',' + cc] = 1; cleared.push([rr, cc]); }
+      }
+    }
+    cleared.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    return {
+      placed: placed,
+      rows: fl.rows,
+      cols: fl.cols,
+      cleared: cleared,
+      lineCount: fl.rows.length + fl.cols.length
+    };
+  }
+
+  /* Tulis blok lalu hancurkan baris/kolom penuh. colorCode = 1..COLORS.length. */
+  function commitPlacement(board, shape, r, c, colorCode, analysis) {
+    var info = analysis || analyzePlacement(board, shape, r, c);
+    if (!info) return null;
+    var i, rr, cc;
+    for (i = 0; i < shape.cells.length; i++) {
+      rr = r + shape.cells[i][0]; cc = c + shape.cells[i][1];
+      board[rr][cc] = colorCode;
+    }
+    for (i = 0; i < info.cleared.length; i++) {
+      rr = info.cleared[i][0]; cc = info.cleared[i][1];
+      board[rr][cc] = 0;
+    }
+    return info;
+  }
+
+  function findAnyPlacement(board, shape) {
+    var r, c;
+    for (r = 0; r <= SIZE - shape.rows; r++) {
+      for (c = 0; c <= SIZE - shape.cols; c++) {
+        if (canPlace(board, shape, r, c)) return { r: r, c: c };
+      }
+    }
+    return null;
+  }
+  function hasAnyPlacement(board, shape) {
+    return !!findAnyPlacement(board, shape);
+  }
+  function nearestValidPlacement(board, shape, tr, tc) {
+    var best = null, bestD = 1e9, r, c, d;
+    for (r = 0; r <= SIZE - shape.rows; r++) {
+      for (c = 0; c <= SIZE - shape.cols; c++) {
+        if (!canPlace(board, shape, r, c)) continue;
+        d = Math.abs(r - tr) + Math.abs(c - tc);
+        if (d < bestD) { bestD = d; best = { r: r, c: c }; }
+      }
+    }
+    return best;
+  }
+  function hasAnyMove(board, shapes) {
+    for (var i = 0; i < shapes.length; i++) {
+      if (hasAnyPlacement(board, shapes[i])) return true;
+    }
+    return false;
+  }
+
+  /* ---------- acak ---------- */
+  function makeRng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function randomShape(rng) {
+    var R = rng || Math.random;
+    var total = 0, i;
+    for (i = 0; i < SHAPES.length; i++) total += SHAPES[i].weight;
+    var x = R() * total;
+    for (i = 0; i < SHAPES.length; i++) {
+      x -= SHAPES[i].weight;
+      if (x <= 0) return SHAPES[i];
+    }
+    return SHAPES[SHAPES.length - 1];
+  }
+
+  /* Tiga blok baru; diusahakan selalu ada minimal satu yang muat di papan. */
+  function makeSet(board, rng) {
+    var R = rng || Math.random;
+    var colors = [], i;
+    for (i = 0; i < COLORS.length; i++) colors.push(i);
+    for (i = colors.length - 1; i > 0; i--) {
+      var j = Math.floor(R() * (i + 1));
+      var t = colors[i]; colors[i] = colors[j]; colors[j] = t;
+    }
+    var pieces = null, attempt, fit;
+    for (attempt = 0; attempt < 80; attempt++) {
+      pieces = [];
+      for (i = 0; i < 3; i++) {
+        pieces.push({ shape: randomShape(R), color: colors[i], used: false });
+      }
+      fit = false;
+      for (i = 0; i < 3; i++) if (hasAnyPlacement(board, pieces[i].shape)) { fit = true; break; }
+      if (fit) return pieces;
+    }
+    var placeable = [];
+    for (i = 0; i < SHAPES.length; i++) if (hasAnyPlacement(board, SHAPES[i])) placeable.push(SHAPES[i]);
+    if (placeable.length) pieces[0].shape = placeable[Math.floor(R() * placeable.length)];
+    return pieces;
+  }
+
+  /* ---------- skor & combo ---------- */
+  function computeScore(placedCount, analysis, multiplier) {
+    var placePoints = placedCount;
+    var lineCount = analysis ? analysis.lineCount : 0;
+    var cleared = analysis ? analysis.cleared.length : 0;
+    var mult = multiplier || 1;
+    var clearPoints = lineCount > 0 ? (lineCount * 100 + cleared * 10) * mult : 0;
+    return { placePoints: placePoints, clearPoints: clearPoints, total: placePoints + clearPoints };
+  }
+  function nextCombo(combo, hadClear) {
+    return hadClear ? Math.min(combo + 1, 5) : 0;
+  }
+  function multiplierFor(combo) {
+    return Math.max(1, Math.min(combo, 5));
+  }
+
+  return {
+    SIZE: SIZE,
+    COLORS: COLORS,
+    SHAPES: SHAPES,
+    newBoard: newBoard,
+    cloneBoard: cloneBoard,
+    inBounds: inBounds,
+    canPlace: canPlace,
+    fullLines: fullLines,
+    analyzePlacement: analyzePlacement,
+    commitPlacement: commitPlacement,
+    findAnyPlacement: findAnyPlacement,
+    hasAnyPlacement: hasAnyPlacement,
+    nearestValidPlacement: nearestValidPlacement,
+    hasAnyMove: hasAnyMove,
+    makeRng: makeRng,
+    randomShape: randomShape,
+    makeSet: makeSet,
+    computeScore: computeScore,
+    nextCombo: nextCombo,
+    multiplierFor: multiplierFor
+  };
+})();
+/*==LOGIC_END==*/
+
+</script>
+<script>
+/* Block Blast 3D — logika UI + audio (bagian dari satu file index.html) */
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var CDNS = [
+    'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js',
+    'https://unpkg.com/three@0.170.0/build/three.module.min.js'
+  ];
+  var T = null; /* THREE yang berhasil dimuat */
+
+  var CELL = 0.5, SIZE = 8, HALF = (SIZE * CELL) / 2; /* papan 8x8, setengah lebar = 2.0 */
+  var HC = 0.085; /* ukuran sel blok yang dipegang (ruang kamera) */
+  var K_BEST = 'bb3d_best_v1', K_SOUND = 'bb3d_sound_v1';
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeOutBack(u) { var c = 1.70158; var v = u - 1; return 1 + (c + 1) * v * v * v + c * v * v; }
+  function easeOutCubic(u) { var v = 1 - u; return 1 - v * v * v; }
+  function fmt(n) { try { return Number(n).toLocaleString('id-ID'); } catch (e) { return String(n); } }
+
+  /* ---------- penyimpanan lokal ---------- */
+  var store = {
+    get: function (k, d) { try { var v = window.localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  /* ---------- status game ---------- */
+  var G = {
+    state: 'boot', board: null, pieces: [], score: 0, combo: 0,
+    best: parseInt(store.get(K_BEST, '0'), 10) || 0,
+    selected: -1, hover: null, hoverValid: false, busy: false, newBest: false
+  };
+
+  /* ---------- elemen UI ---------- */
+  var elCanvas = $('scene'), elScore = $('score'), elBest = $('best'), elCombo = $('combo'),
+      elHint = $('hint'), elFx = $('fx'), elCards = [$('card0'), $('card1'), $('card2')],
+      ovStart = $('ov-start'), ovOver = $('ov-over'), ovConfirm = $('ov-confirm'), elBoot = $('boot');
+
+  /* ---------- suara (WebAudio beep, opsional) ---------- */
+  var Sfx = {
+    ctx: null, on: store.get(K_SOUND, '1') !== '0',
+    ensure: function () {
+      if (!this.ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        try { this.ctx = new AC(); } catch (e) { this.ctx = null; }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) {} }
+    },
+    tone: function (freq, dur, type, vol, delay, slideTo) {
+      if (!this.on || !this.ctx) return;
+      try {
+        var c = this.ctx, t0 = c.currentTime + (delay || 0);
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = type || 'triangle';
+        o.frequency.setValueAtTime(freq, t0);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(vol || 0.08, t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(t0); o.stop(t0 + dur + 0.02);
+      } catch (e) {}
+    },
+    play: function (name) {
+      if (!this.on) return;
+      this.ensure();
+      if (!this.ctx) return;
+      var i, f;
+      if (name === 'pick') this.tone(520, 0.06, 'triangle', 0.07);
+      else if (name === 'place') this.tone(300, 0.08, 'triangle', 0.08, 0, 400);
+      else if (name === 'deny') this.tone(150, 0.12, 'sawtooth', 0.045, 0, 105);
+      else if (name === 'clear') { f = [523, 659, 784, 988]; for (i = 0; i < f.length; i++) this.tone(f[i], 0.12, 'triangle', 0.07, i * 0.055); }
+      else if (name === 'combo') { f = [659, 880, 1175]; for (i = 0; i < f.length; i++) this.tone(f[i], 0.13, 'square', 0.04, i * 0.07); }
+      else if (name === 'over') { f = [440, 330, 247, 165]; for (i = 0; i < f.length; i++) this.tone(f[i], 0.22, 'sawtooth', 0.05, i * 0.13); }
+    }
+  };
+  var SVG_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  var SVG_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+  function paintSoundBtn() {
+    var b = $('btn-sound');
+    b.innerHTML = Sfx.on ? SVG_ON : SVG_OFF;
+    b.setAttribute('aria-pressed', Sfx.on ? 'true' : 'false');
+    b.setAttribute('aria-label', Sfx.on ? 'Matikan suara' : 'Nyalakan suara');
+  }
+
+  /* ---------- HUD ---------- */
+  function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  function paintHUD(scoreBump) {
+    elScore.textContent = fmt(G.score);
+    elBest.textContent = 'TERBAIK ' + fmt(G.best);
+    if (G.combo >= 2) { elCombo.hidden = false; elCombo.textContent = 'COMBO ×' + Math.min(G.combo, 5); }
+    else elCombo.hidden = true;
+    if (scoreBump) bump(elScore);
+  }
+  var hintTimer = 0;
+  function setHint(text, cls, nudge) {
+    elHint.textContent = text;
+    elHint.className = 'hint' + (cls ? ' ' + cls : '');
+    if (nudge) { void elHint.offsetWidth; elHint.classList.add('nudge'); }
+  }
+  var HINT_PICK = 'Pilih blok di bawah, lalu tap sel di papan';
+  var HINT_AIM = 'Tekan sel buat lihat bayangannya, lepas buat naruh';
+
+  /* ---------- kartu blok di rak bawah ---------- */
+  function renderCards() {
+    for (var i = 0; i < 3; i++) {
+      var el = elCards[i], p = G.pieces[i], mini = el.firstElementChild;
+      el.classList.toggle('sel', i === G.selected);
+      el.classList.toggle('used', !p || p.used);
+      if (!p || p.used) { mini.innerHTML = ''; mini.style.gridTemplateColumns = ''; continue; }
+      var s = p.shape;
+      var cs = Math.max(8, Math.min(17, Math.floor(62 / Math.max(s.cols, s.rows)) - 2));
+      mini.style.gridTemplateColumns = 'repeat(' + s.cols + ', ' + cs + 'px)';
+      mini.style.gridAutoRows = cs + 'px';
+      var html = '';
+      for (var k = 0; k < s.cells.length; k++) {
+        var rr = s.cells[k][0], cc = s.cells[k][1];
+        html += '<span class="mc" style="--cs:' + cs + 'px;--c:' + BB.COLORS[p.color] + ';grid-row:' + (rr + 1) + ';grid-column:' + (cc + 1) + '"></span>';
+      }
+      mini.innerHTML = html;
+    }
+  }
+
+  /* ---------- angka melayang di layar ---------- */
+  function popText(x, y, text, cls) {
+    var d = document.createElement('div');
+    d.className = 'pop' + (cls ? ' ' + cls : '');
+    d.textContent = text;
+    d.style.left = Math.round(x) + 'px';
+    d.style.top = Math.round(y) + 'px';
+    elFx.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 980);
+  }
+  function popWorld(v3, text, cls) {
+    if (!T) return;
+    var p = v3.clone().project(cam);
+    popText((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, text, cls);
+  }
+
+  /* ---------- overlay ---------- */
+  function show(el) { el.hidden = false; }
+  function hide(el) { el.hidden = true; }
+  function hideOverlays() { hide(ovStart); hide(ovOver); hide(ovConfirm); }
+
+  /*==PART_B==*/
+
+  /*==PART_B==*/
+  /* ================= ARENA 3D (Three.js) ================= */
+  var renderer = null, scene = null, cam = null, boardGroup = null, ghostGroup = null, ghostMeshes = [];
+  var ghostMatOk = null, ghostMatBad = null;
+  var heldGroup = null, handL = null, handR = null, flyGroup = null, flyData = null;
+  var cellGeo = null, heldGeo = null, partGeo = null;
+  var cellMats = [], heldMats = [], particlePool = [];
+  var cellMeshes = new Map(), anims = [];
+  var view = { w: 360, h: 800, dist: 9.2, visH: 10.2, lookY: -0.6, eyeY: 0.1, kick: 0, kickV: 0 };
+  var look = { x: 0, y: -0.6, roll: 0, dragX: 0, dragY: 0 };
+  var dragging = false;
+  var time = 0, ray = null, ndc = { x: 0, y: 0 }, rayTarget = null, planeConst = 0.21;
+  var heldCur = { pos: null, blend: 0 };
+
+  function cellX(c) { return (c - 3.5) * CELL; }
+  function cellY(r) { return (3.5 - r) * CELL; }
+  function cellCenter(r, c, z) { return new T.Vector3(cellX(c), cellY(r), z == null ? 0.21 : z); }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+  function canvasTex(w, h, draw) {
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    draw(cv.getContext('2d'), w, h);
+    var t = new T.CanvasTexture(cv);
+    t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 2;
+    return t;
+  }
+
+  function makeBlockTexture() {
+    return canvasTex(64, 64, function (g) {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64);
+      var gr = g.createLinearGradient(0, 0, 0, 64);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(236,236,236,1)'); gr.addColorStop(1, 'rgba(196,196,196,1)');
+      g.fillStyle = gr; roundRect(g, 1, 1, 62, 62, 11); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 3; roundRect(g, 5, 5, 54, 54, 8); g.stroke();
+      g.strokeStyle = 'rgba(0,0,0,0.30)'; g.lineWidth = 3; roundRect(g, 2, 2, 60, 60, 10); g.stroke();
+    });
+  }
+
+  function makeBoardTexture() {
+    return canvasTex(512, 512, function (g) {
+      g.clearRect(0, 0, 512, 512);
+      g.fillStyle = '#1c3259'; roundRect(g, 0, 0, 512, 512, 40); g.fill();
+      g.strokeStyle = 'rgba(120,180,255,0.55)'; g.lineWidth = 7; roundRect(g, 5, 5, 502, 502, 36); g.stroke();
+      g.fillStyle = '#0a1630'; roundRect(g, 22, 22, 468, 468, 22); g.fill();
+      var pad = 32, cs = (512 - pad * 2) / 8, r, c;
+      for (r = 0; r < 8; r++) for (c = 0; c < 8; c++) {
+        var x = pad + c * cs, y = pad + r * cs;
+        var shade = (r + c) % 2 ? '#14264a' : '#112143';
+        g.fillStyle = shade; roundRect(g, x + 2.5, y + 2.5, cs - 5, cs - 5, 9); g.fill();
+        g.strokeStyle = 'rgba(90,140,220,0.30)'; g.lineWidth = 1.6; roundRect(g, x + 2.5, y + 2.5, cs - 5, cs - 5, 9); g.stroke();
+      }
+    });
+  }
+
+  function makeSkyTexture() {
+    return canvasTex(32, 256, function (g) {
+      var gr = g.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, '#0b1b3a'); gr.addColorStop(0.42, '#0a1832'); gr.addColorStop(0.72, '#071022'); gr.addColorStop(1, '#040812');
+      g.fillStyle = gr; g.fillRect(0, 0, 32, 256);
+    });
+  }
+
+  function makeGroundTexture() {
+    var t = canvasTex(128, 128, function (g) {
+      g.fillStyle = '#081226'; g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(70,120,200,0.30)'; g.lineWidth = 2;
+      g.strokeRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(70,120,200,0.10)';
+      g.beginPath(); g.moveTo(64, 0); g.lineTo(64, 128); g.moveTo(0, 64); g.lineTo(128, 64); g.stroke();
+    });
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.repeat.set(18, 18);
+    return t;
+  }
+
+  function init3D() {
+    renderer = new T.WebGLRenderer({ canvas: elCanvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer.setClearColor(0x060c1a, 1);
+    scene = new T.Scene();
+    scene.background = makeSkyTexture();
+    scene.fog = new T.Fog(0x060d1c, 16, 46);
+    cam = new T.PerspectiveCamera(58, 1, 0.05, 90);
+    scene.add(cam);
+
+    scene.add(new T.AmbientLight(0xc4d6ff, 1.55));
+    var dl = new T.DirectionalLight(0xffffff, 2.1);
+    dl.position.set(0.5, 1.2, 2.4);
+    scene.add(dl);
+    var fill = new T.DirectionalLight(0x6fa8ff, 0.7);
+    fill.position.set(-1.4, -0.6, 1.2);
+    scene.add(fill);
+
+    /* lantai + pilar jauh (hanya hiasan, sangat ringan) */
+    var ground = new T.Mesh(new T.PlaneGeometry(120, 120), new T.MeshBasicMaterial({ map: makeGroundTexture(), fog: true }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -3.05; scene.add(ground);
+    var pillarGeo = new T.BoxGeometry(0.5, 6, 0.5), pillarMat = new T.MeshBasicMaterial({ color: 0x14294c, fog: true });
+    var pp = [[-7, -9], [-4.4, -14], [4.6, -14], [7.5, -9], [-10.5, -13], [10.5, -13]];
+    for (var i = 0; i < pp.length; i++) {
+      var pil = new T.Mesh(pillarGeo, pillarMat); pil.position.set(pp[i][0], -1.2, pp[i][1]); scene.add(pil);
+    }
+
+    /* papan berdiri tegak */
+    boardGroup = new T.Group(); scene.add(boardGroup);
+    var back = new T.Mesh(new T.BoxGeometry(4.56, 4.56, 0.14), new T.MeshLambertMaterial({ color: 0x13233f, emissive: 0x070f1e, emissiveIntensity: 0.6 }));
+    back.position.z = -0.07; boardGroup.add(back);
+    var face = new T.Mesh(new T.PlaneGeometry(4.56, 4.56), new T.MeshBasicMaterial({ map: makeBoardTexture(), transparent: true }));
+    face.position.z = 0.006; boardGroup.add(face);
+
+    /* geometri & material blok */
+    cellGeo = new T.BoxGeometry(CELL * 0.86, CELL * 0.86, 0.2);
+    heldGeo = new T.BoxGeometry(HC, HC, HC);
+    partGeo = new T.BoxGeometry(0.1, 0.1, 0.1);
+    var btex = makeBlockTexture();
+    for (i = 0; i < BB.COLORS.length; i++) {
+      var col = new T.Color(BB.COLORS[i]);
+      cellMats.push(new T.MeshLambertMaterial({ color: col, map: btex, emissive: col.clone().multiplyScalar(0.22) }));
+      heldMats.push(new T.MeshLambertMaterial({ color: col, map: btex, emissive: col.clone().multiplyScalar(0.35) }));
+    }
+
+    /* bayangan preview (hijau = pas, merah = nggak muat) */
+    ghostGroup = new T.Group(); scene.add(ghostGroup);
+    ghostMatOk = new T.MeshBasicMaterial({ color: 0x48ff9a, transparent: true, opacity: 0.46, depthWrite: false });
+    ghostMatBad = new T.MeshBasicMaterial({ color: 0xff5061, transparent: true, opacity: 0.42, depthWrite: false });
+    for (i = 0; i < 9; i++) {
+      var gm = new T.Mesh(new T.BoxGeometry(CELL * 0.88, CELL * 0.88, 0.05), ghostMatOk);
+      gm.visible = false; ghostGroup.add(gm); ghostMeshes.push(gm);
+    }
+
+    /* blok yang dipegang + dua tangan (menempel di kamera = POV orang pertama) */
+    heldGroup = new T.Group(); heldGroup.visible = false; cam.add(heldGroup);
+    handR = makeHand(1); handL = makeHand(-1);
+    handR.visible = handL.visible = false;
+    cam.add(handR); cam.add(handL);
+
+    ray = new T.Raycaster();
+    rayTarget = new T.Vector3();
+    layout();
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', function () { setTimeout(onResize, 220); });
+    renderer.setAnimationLoop(frame);
+  }
+
+  function onResize() { if (renderer) layout(); }
+
+  function layout() {
+    var w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+    view.w = w; view.h = h;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.fov = 58;
+    var tan = Math.tan(cam.fov * Math.PI / 360);
+    var halfW = HALF + 0.35;
+    var d = halfW / (tan * cam.aspect);
+    d = clamp(d, 5.4, 16);
+    view.dist = d;
+    view.visH = 2 * d * tan;
+    /* papan ditaruh agak ke atas layar biar bawahnya lega buat tangan & rak blok */
+    view.lookY = -(cam.aspect < 0.9 ? 0.075 : 0.045) * view.visH;
+    cam.updateProjectionMatrix();
+  }
+
+  function makeHand(side) {
+    var g = new T.Group();
+    var skin = new T.MeshLambertMaterial({ color: 0xd9a377, emissive: 0x3a2414, emissiveIntensity: 0.45 });
+    var sleeve = new T.MeshLambertMaterial({ color: 0x2c3c60, emissive: 0x0b1426, emissiveIntensity: 0.5 });
+    var cuff = new T.MeshLambertMaterial({ color: 0x40548a, emissive: 0x111c36, emissiveIntensity: 0.5 });
+    function box(w, h, d, mat, x, y, z, rz, rx) {
+      var m = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      if (rz) m.rotation.z = rz;
+      if (rx) m.rotation.x = rx;
+      g.add(m);
+      return m;
+    }
+    /* lengan bawah (memanjang keluar layar) */
+    box(0.09, 1.6, 0.09, sleeve, side * 0.33, -0.83, -0.02, side * 0.24);
+    box(0.11, 0.09, 0.11, cuff, side * 0.05, -0.09, 0, side * 0.22);
+    /* telapak */
+    box(0.11, 0.105, 0.07, skin, 0, 0.02, 0, 0, -0.14);
+    /* 4 jari + jempol */
+    for (var i = 0; i < 4; i++) {
+      box(0.022, 0.072, 0.032, skin, -0.038 + i * 0.025, 0.108, 0.03, 0, -0.32);
+    }
+    box(0.027, 0.068, 0.03, skin, side * -0.06, 0.052, 0.032, side * 0.55, -0.25);
+    g.scale.setScalar(1.12);
+    return g;
+  }
+
+  function buildHeld(piece) {
+    while (heldGroup.children.length) heldGroup.remove(heldGroup.children[0]);
+    if (!piece) return;
+    var s = piece.shape, mat = heldMats[piece.color];
+    for (var i = 0; i < s.cells.length; i++) {
+      var m = new T.Mesh(heldGeo, mat);
+      m.position.set((s.cells[i][1] - (s.cols - 1) / 2) * HC, ((s.rows - 1) / 2 - s.cells[i][0]) * HC, 0);
+      heldGroup.add(m);
+    }
+  }
+
+  /* ---------- partikel hancur ---------- */
+  function getParticle() {
+    for (var i = 0; i < particlePool.length; i++) if (particlePool[i].life <= 0) return particlePool[i];
+    if (particlePool.length >= 72) return null;
+    var mesh = new T.Mesh(partGeo, new T.MeshBasicMaterial({ color: 0xffffff }));
+    mesh.visible = false; scene.add(mesh);
+    var p = { mesh: mesh, vx: 0, vy: 0, vz: 0, life: 0, max: 1 };
+    particlePool.push(p);
+    return p;
+  }
+  function spawnParticles(x, y, z, color, count, spread) {
+    var sp = spread || 1;
+    for (var i = 0; i < count; i++) {
+      var p = getParticle();
+      if (!p) return;
+      p.mesh.material.color.set(color);
+      p.mesh.position.set(x + (Math.random() - 0.5) * 0.2, y + (Math.random() - 0.5) * 0.2, z + 0.06);
+      p.vx = (Math.random() - 0.5) * 1.9 * sp + 0.5 * sp;
+      p.vy = (Math.random() * 1.5 + 0.5) * sp;
+      p.vz = (Math.random() * 1.4 + 0.4) * sp;
+      p.life = p.max = 0.42 + Math.random() * 0.3;
+      p.mesh.visible = true;
+      p.mesh.scale.setScalar(1);
+    }
+  }
+  function updateParticles(dt) {
+    for (var i = 0; i < particlePool.length; i++) {
+      var p = particlePool[i];
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      if (p.life <= 0) { p.mesh.visible = false; continue; }
+      p.vy -= 7.5 * dt;
+      p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
+      p.mesh.rotation.x += dt * 6; p.mesh.rotation.y += dt * 5;
+      p.mesh.scale.setScalar(clamp(p.life / p.max, 0, 1));
+    }
+  }
+
+  /* ---------- sel papan ---------- */
+  function addCellMesh(r, c, code, pop) {
+    var m = new T.Mesh(cellGeo, cellMats[code - 1]);
+    m.position.set(cellX(c), cellY(r), 0.11);
+    m.userData.k = r + ',' + c;
+    boardGroup.add(m);
+    cellMeshes.set(m.userData.k, m);
+    if (pop) {
+      m.scale.setScalar(0.35);
+      m.userData.anim = { mode: 'pop', t: 0, dur: 0.24 };
+      anims.push(m);
+    }
+    return m;
+  }
+  function startClearAnim(m) {
+    if (m.userData.anim && m.userData.anim.mode === 'clear') return;
+    m.userData.anim = { mode: 'clear', t: 0, dur: 0.4 };
+    anims.push(m);
+    cellMeshes.delete(m.userData.k);
+  }
+  function clearBoardMeshes() {
+    cellMeshes.forEach(function (m) { boardGroup.remove(m); });
+    cellMeshes.clear();
+    for (var i = 0; i < anims.length; i++) boardGroup.remove(anims[i]);
+    anims.length = 0;
+    for (i = 0; i < particlePool.length; i++) { particlePool[i].life = 0; particlePool[i].mesh.visible = false; }
+    if (flyGroup) { scene.remove(flyGroup); flyGroup = null; flyData = null; }
+  }
+  function syncBoard(opts) {
+    var placed = {}, cleared = {}, i, k, r, c;
+    if (opts) {
+      for (i = 0; i < opts.placed.length; i++) placed[opts.placed[i][0] + ',' + opts.placed[i][1]] = 1;
+      for (i = 0; i < opts.cleared.length; i++) cleared[opts.cleared[i][0] + ',' + opts.cleared[i][1]] = 1;
+    }
+    for (k in cleared) {
+      if (!cellMeshes.has(k)) {
+        var pr = k.split(',');
+        addCellMesh(+pr[0], +pr[1], opts.colorCode, false);
+      }
+    }
+    for (r = 0; r < SIZE; r++) for (c = 0; c < SIZE; c++) {
+      k = r + ',' + c;
+      var code = G.board[r][c], m = cellMeshes.get(k);
+      if (code && !m) addCellMesh(r, c, code, !!placed[k]);
+      else if (!code && m) startClearAnim(m);
+    }
+  }
+  function updateAnims(dt) {
+    for (var i = anims.length - 1; i >= 0; i--) {
+      var m = anims[i], a = m.userData.anim;
+      if (!a) { anims.splice(i, 1); continue; }
+      a.t += dt;
+      var u = Math.min(1, a.t / a.dur);
+      if (a.mode === 'pop') {
+        m.scale.setScalar(lerp(0.35, 1, easeOutBack(u)));
+        if (u >= 1) { m.scale.setScalar(1); m.userData.anim = null; anims.splice(i, 1); }
+      } else {
+        var s = 1 - u;
+        m.scale.set(Math.max(0.02, s), Math.max(0.02, s), Math.max(0.05, s));
+        m.rotation.z = u * 2.6;
+        m.position.y += dt * 0.55 * u;
+        m.position.z += dt * 1.8 * u;
+        if (u >= 1) { boardGroup.remove(m); anims.splice(i, 1); }
+      }
+    }
+  }
+
+  /* ---------- preview / ghost ---------- */
+  function updateGhost() {
+    var i;
+    for (i = 0; i < ghostMeshes.length; i++) ghostMeshes[i].visible = false;
+    if (G.selected < 0 || !G.hover || G.state !== 'play') return;
+    var p = G.pieces[G.selected];
+    if (!p) return;
+    var s = p.shape, mat = G.hoverValid ? ghostMatOk : ghostMatBad, r0 = G.hover.r, c0 = G.hover.c;
+    for (i = 0; i < s.cells.length && i < ghostMeshes.length; i++) {
+      var gm = ghostMeshes[i];
+      gm.material = mat;
+      gm.position.set(cellX(c0 + s.cells[i][1]), cellY(r0 + s.cells[i][0]), 0.245);
+      gm.visible = true;
+    }
+  }
+
+  /* ---------- animasi blok terbang dari tangan ke papan ---------- */
+  function launchFly(info, colorCode, fromWorld, done) {
+    var i, cells = info.placed;
+    var rMin = 99, rMax = -1, cMin = 99, cMax = -1;
+    for (i = 0; i < cells.length; i++) {
+      rMin = Math.min(rMin, cells[i][0]); rMax = Math.max(rMax, cells[i][0]);
+      cMin = Math.min(cMin, cells[i][1]); cMax = Math.max(cMax, cells[i][1]);
+    }
+    var midR = (rMin + rMax) / 2, midC = (cMin + cMax) / 2;
+    flyGroup = new T.Group();
+    for (i = 0; i < cells.length; i++) {
+      var m = new T.Mesh(cellGeo, cellMats[colorCode - 1]);
+      m.position.set((cells[i][1] - midC) * CELL, (midR - cells[i][0]) * CELL, 0);
+      flyGroup.add(m);
+    }
+    flyGroup.position.copy(fromWorld);
+    flyGroup.scale.setScalar(HC / (CELL * 0.86));
+    scene.add(flyGroup);
+    flyData = { t: 0, dur: 0.15, from: fromWorld.clone(), to: new T.Vector3(cellX(midC), cellY(midR), 0.11), done: done };
+  }
+  function updateFly(dt) {
+    if (!flyGroup || !flyData) return;
+    flyData.t += dt;
+    var u = Math.min(1, flyData.t / flyData.dur), e = easeOutCubic(u);
+    flyGroup.position.lerpVectors(flyData.from, flyData.to, e);
+    flyGroup.scale.setScalar(lerp(HC / (CELL * 0.86), 1, e));
+    flyGroup.rotation.z = (1 - u) * 0.12;
+    if (u >= 1) {
+      var fn = flyData.done;
+      scene.remove(flyGroup); flyGroup = null; flyData = null;
+      if (fn) fn();
+    }
+  }
+
+  /* ---------- kamera: kepala menoleh & miring mengikuti arah blok ---------- */
+  function updateCamera(dt) {
+    var ax = 0, ay = 0, i;
+    if (G.selected >= 0 && G.hover) {
+      var s = G.pieces[G.selected].shape;
+      ax = cellX(G.hover.c + (s.cols - 1) / 2);
+      ay = cellY(G.hover.r + (s.rows - 1) / 2);
+    }
+    var tX = ax * 0.19 + look.dragX;
+    var tY = view.lookY + ay * 0.20 + look.dragY;
+    var tRoll = -ax * 0.036;
+    var k = 1 - Math.exp(-dt * 8);
+    look.x += (tX - look.x) * k;
+    look.y += (tY - look.y) * k;
+    look.roll += (tRoll - look.roll) * k;
+    if (!dragging) { var dk = Math.exp(-dt * 3.4); look.dragX *= dk; look.dragY *= dk; }
+
+    /* pegas "thump" kecil tiap naruh blok */
+    /* pegas di-substep biar tetap stabil walau frame drop (dt besar) */
+    var nSub = Math.max(1, Math.ceil(dt / 0.008)), hSub = dt / nSub;
+    for (i = 0; i < nSub; i++) {
+      view.kickV += (-view.kick * 120 - view.kickV * 16) * hSub;
+      view.kick += view.kickV * hSub;
+    }
+    view.kick = clamp(view.kick, -0.2, 0.2);
+
+    var bx = Math.sin(time * 0.9) * 0.012, by = Math.sin(time * 1.5) * 0.022;
+    cam.position.set(Math.sin(time * 0.5) * 0.025, view.eyeY + Math.sin(time * 1.35) * 0.014, view.dist + view.kick);
+    cam.lookAt(look.x + bx, look.y + by, 0);
+    cam.rotateZ(look.roll + Math.sin(time * 0.6) * 0.005);
+    cam.updateMatrixWorld(true);
+  }
+
+  /* ---------- tangan + blok yang dipegang ---------- */
+  function updateHeld(dt) {
+    var show = G.selected >= 0 && G.pieces[G.selected] && !G.busy && G.state === 'play';
+    heldCur.blend += ((show ? 1 : 0) - heldCur.blend) * (1 - Math.exp(-dt * 14));
+    if (heldCur.blend < 0.02 && !show) {
+      heldCur.blend = 0;
+      heldGroup.visible = handL.visible = handR.visible = false;
+      return;
+    }
+    var pc = G.pieces[G.selected];
+    if (!pc) { heldGroup.visible = handL.visible = handR.visible = false; return; }
+    var s = pc.shape;
+    if (!heldCur.pos) heldCur.pos = new T.Vector3(0.36, -0.5, -1.15);
+
+    /* titik tujuan (dunia) → arah dalam ruang kamera */
+    var tgt = new T.Vector3(0, 0, 0);
+    if (G.hover) tgt.set(cellX(G.hover.c + (s.cols - 1) / 2), cellY(G.hover.r + (s.rows - 1) / 2), 0.21);
+    else tgt.set(0, 0, 0);
+    var dir = cam.worldToLocal(tgt).normalize();
+    var aim = dir.multiplyScalar(2.05);
+    aim.x = clamp(aim.x, -0.4, 0.4);
+    aim.y = clamp(aim.y - 0.3, -0.86, -0.24);
+    aim.z = Math.min(aim.z, -1.35);
+    var rest = new T.Vector3(0.36, -0.52, -1.15);
+    var goal = rest.lerp(aim, easeOutCubic(clamp(heldCur.blend, 0, 1)));
+    heldCur.pos.lerp(goal, 1 - Math.exp(-dt * 15));
+
+    var p0 = heldCur.pos;
+    heldGroup.visible = handL.visible = handR.visible = true;
+    heldGroup.position.copy(p0);
+    heldGroup.rotation.set(0.1, clamp(-p0.x * 0.55, -0.25, 0.25), clamp(p0.x * 0.12, -0.06, 0.06));
+
+    var bw = s.cols * HC, bh = s.rows * HC;
+    handR.position.set(p0.x + bw / 2 + 0.036, p0.y - bh / 2 - 0.02, p0.z + 0.05);
+    handL.position.set(p0.x - bw / 2 - 0.036, p0.y - bh / 2 - 0.02, p0.z + 0.05);
+    handR.rotation.set(-0.12, 0.28, -0.14 - p0.x * 0.3);
+    handL.rotation.set(-0.12, -0.28, 0.14 - p0.x * 0.3);
+  }
+
+  /*==PART_C==*/
+
+/* ================= ALUR PERMAINAN ================= */
+  var lastT = 0, rng = Math.random, ptr = null, cardDrag = null;
+
+  function selectPiece(idx) {
+    var p = G.pieces[idx];
+    if (!p || p.used) return;
+    G.selected = idx; G.hover = null; G.hoverValid = false;
+    buildHeld(p); updateGhost(); renderCards();
+    setHint(HINT_AIM, '', false);
+    Sfx.play('pick');
+  }
+  function deselect() {
+    G.selected = -1; G.hover = null; G.hoverValid = false;
+    buildHeld(null); updateGhost(); renderCards();
+    setHint(HINT_PICK, '', false);
+  }
+  function setHover(r, c) {
+    var pc = G.pieces[G.selected];
+    if (!pc) { G.hover = null; return; }
+    var s = pc.shape;
+    r = clamp(r, 0, SIZE - s.rows); c = clamp(c, 0, SIZE - s.cols);
+    G.hover = { r: r, c: c };
+    G.hoverValid = BB.canPlace(G.board, s, r, c);
+    updateGhost();
+  }
+  function hoverFromCell(cell) {
+    var pc = G.pieces[G.selected];
+    if (!pc) return;
+    var s = pc.shape;
+    setHover(cell.r - Math.floor((s.rows - 1) / 2), cell.c - Math.floor((s.cols - 1) / 2));
+  }
+  function deny() {
+    Sfx.play('deny');
+    var el = elCards[G.selected];
+    if (el) { el.classList.remove('deny'); void el.offsetWidth; el.classList.add('deny'); }
+    setHint('Nggak muat di situ. Coba sel lain, atau pilih blok yang lain.', 'warn', true);
+    if (navigator.vibrate) { try { navigator.vibrate(22); } catch (e) {} }
+  }
+
+  function newGame() {
+    hideOverlays();
+    clearBoardMeshes();
+    G.board = BB.newBoard();
+    G.pieces = BB.makeSet(G.board, rng);
+    G.score = 0; G.combo = 0; G.selected = -1; G.hover = null; G.hoverValid = false;
+    G.busy = false; G.newBest = false; G.state = 'play';
+    buildHeld(null); updateGhost(); renderCards(); paintHUD(false);
+    setHint(HINT_PICK, '', false);
+    Sfx.ensure();
+  }
+
+  function place() {
+    if (G.state !== 'play' || G.busy) return;
+    var idx = G.selected;
+    if (idx < 0) return;
+    var pc = G.pieces[idx];
+    if (!pc || pc.used || !G.hover) return;
+    var s = pc.shape, r = G.hover.r, c = G.hover.c;
+    var info = BB.analyzePlacement(G.board, s, r, c);
+    if (!info) { deny(); return; }
+    var colorCode = pc.color + 1;
+    var clearedColors = info.cleared.map(function (p) { return G.board[p[0]][p[1]] || colorCode; });
+
+    G.combo = BB.nextCombo(G.combo, info.lineCount > 0);
+    var mult = BB.multiplierFor(G.combo);
+    var sc = BB.computeScore(s.cells.length, info, mult);
+    BB.commitPlacement(G.board, s, r, c, colorCode, info);
+    G.score += sc.total;
+    pc.used = true;
+    G.selected = -1; G.hover = null; G.hoverValid = false; G.busy = true;
+    updateGhost(); renderCards(); paintHUD(true);
+    view.kickV = 0.45;
+    Sfx.play('place');
+    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
+    var fromWorld = cam.localToWorld(heldCur.pos.clone());
+    var center = new T.Vector3(
+      (cellX(r) + cellX(c + s.cols - 1)) / 2,
+      (cellY(r) + cellY(r + s.rows - 1)) / 2, 0.3);
+    launchFly(info, colorCode, fromWorld, function () { afterLanding(info, colorCode, sc, clearedColors, center); });
+  }
+
+  function afterLanding(info, colorCode, sc, clearedColors, center) {
+    syncBoard({ placed: info.placed, cleared: info.cleared, colorCode: colorCode });
+    G.busy = false;
+
+    var i;
+    if (info.cleared.length) {
+      for (i = 0; i < info.cleared.length; i++) {
+        var rr = info.cleared[i][0], col = info.cleared[i][1];
+        spawnParticles(cellX(col), cellY(rr), 0.22, BB.COLORS[(clearedColors[i] || 1) - 1], 2, 1);
+      }
+      Sfx.play('clear');
+    }
+    if (info.lineCount > 0) {
+      popWorld(center, '+' + fmt(sc.total), 'big');
+      if (G.combo >= 2) {
+        Sfx.play('combo');
+        popText((center.clone().project(cam).x * 0.5 + 0.5) * window.innerWidth,
+                (-center.clone().project(cam).y * 0.5 + 0.5) * window.innerHeight + 46, 'COMBO ×' + Math.min(G.combo, 5), 'combo');
+      }
+      view.kickV = 0.9;
+    } else {
+      popWorld(center, '+' + fmt(sc.total), '');
+    }
+    nextTurn(info);
+  }
+
+  function nextTurn(info) {
+    var allUsed = G.pieces.every(function (p) { return p.used; });
+    if (allUsed) {
+      G.pieces = BB.makeSet(G.board, rng);
+      buildHeld(null); renderCards();
+    }
+    var left = [];
+    for (var i = 0; i < G.pieces.length; i++) if (!G.pieces[i].used) left.push(G.pieces[i].shape);
+    if (left.length && !BB.hasAnyMove(G.board, left)) { gameOver(); return; }
+    if (info && info.lineCount > 0) {
+      setHint(G.combo >= 2 ? 'Combo ×' + Math.min(G.combo, 5) + ' jalan! Lanjutin biar makin gede' : 'Jebol ' + info.lineCount + ' garis! +' + ' poin', 'good', false);
+    } else {
+      setHint(HINT_PICK, '', false);
+    }
+    paintHUD(false);
+  }
+
+  function gameOver() {
+    G.selected = -1; G.hover = null; G.hoverValid = false;
+    buildHeld(null); updateGhost(); renderCards();
+    G.newBest = G.score > G.best;
+    if (G.newBest) { G.best = G.score; store.set(K_BEST, String(G.best)); }
+    G.state = 'over';
+    paintHUD(false);
+    setHint('Nggak ada blok yang muat lagi. Papan penuh!', 'warn', true);
+    Sfx.play('over');
+    $('final-score').textContent = fmt(G.score);
+    $('final-best').textContent = 'Terbaik: ' + fmt(G.best);
+    $('new-best').hidden = !G.newBest;
+    setTimeout(function () { if (G.state === 'over') show(ovOver); }, 450);
+  }
+
+  /* ================= SENTUHAN ================= */
+  function pickCell(cx, cy) {
+    var rect = elCanvas.getBoundingClientRect();
+    ndc.x = ((cx - rect.left) / rect.width) * 2 - 1;
+    ndc.y = -((cy - rect.top) / rect.height) * 2 + 1;
+    ray.setFromCamera(ndc, cam);
+    var o = ray.ray.origin, d = ray.ray.direction;
+    if (Math.abs(d.z) < 1e-6) return null;
+    var t = (planeConst - o.z) / d.z;
+    if (t <= 0) return null;
+    rayTarget.copy(o).addScaledVector(d, t);
+    var x = rayTarget.x, y = rayTarget.y;
+    if (Math.abs(x) > HALF + 0.04 || Math.abs(y) > HALF + 0.04) return null;
+    return {
+      r: clamp(Math.floor((HALF - y) / CELL), 0, SIZE - 1),
+      c: clamp(Math.floor((x + HALF) / CELL), 0, SIZE - 1)
+    };
+  }
+
+  elCanvas.addEventListener('pointerdown', function (e) {
+    if (G.state !== 'play' || G.busy) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    Sfx.ensure();
+    var cell = G.selected >= 0 ? pickCell(e.clientX, e.clientY) : null;
+    if (cell) {
+      ptr = { id: e.pointerId, mode: 'aim', x0: e.clientX, y0: e.clientY, moved: false };
+      hoverFromCell(cell);
+    } else {
+      ptr = { id: e.pointerId, mode: 'look', lx: e.clientX, ly: e.clientY };
+      dragging = true;
+    }
+    try { elCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+  }, { passive: false });
+
+  elCanvas.addEventListener('pointermove', function (e) {
+    if (!ptr || ptr.id !== e.pointerId) return;
+    e.preventDefault();
+    if (ptr.mode === 'aim') {
+      if (!ptr.moved && Math.sqrt((e.clientX - ptr.x0) * (e.clientX - ptr.x0) + (e.clientY - ptr.y0) * (e.clientY - ptr.y0)) < 11) return;
+      ptr.moved = true;
+      var cell = pickCell(e.clientX, e.clientY);
+      if (cell) hoverFromCell(cell);
+    } else {
+      look.dragX = clamp(look.dragX - (e.clientX - ptr.lx) * 0.0075, -1.5, 1.5);
+      look.dragY = clamp(look.dragY + (e.clientY - ptr.ly) * 0.0048, -1.0, 1.0);
+      ptr.lx = e.clientX; ptr.ly = e.clientY;
+    }
+  }, { passive: false });
+
+  function endPtr(e, cancelled) {
+    if (!ptr || ptr.id !== e.pointerId) return;
+    var p = ptr; ptr = null;
+    if (p.mode === 'aim') {
+      if (!cancelled && G.state === 'play' && !G.busy && G.selected >= 0 && G.hover) {
+        if (G.hoverValid) place(); else deny();
+      }
+    } else {
+      dragging = false;
+    }
+  }
+  elCanvas.addEventListener('pointerup', function (e) { endPtr(e, false); });
+  elCanvas.addEventListener('pointercancel', function (e) { endPtr(e, true); });
+
+  function bindCard(el, idx) {
+    el.addEventListener('pointerdown', function (e) {
+      if (G.state !== 'play' || G.busy) return;
+      var pc = G.pieces[idx];
+      if (!pc || pc.used) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      Sfx.ensure();
+      if (G.selected === idx) { deselect(); return; }
+      selectPiece(idx);
+      cardDrag = { id: e.pointerId, idx: idx, x0: e.clientX, y0: e.clientY, moved: false };
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    }, { passive: false });
+
+    el.addEventListener('pointermove', function (e) {
+      if (!cardDrag || cardDrag.id !== e.pointerId) return;
+      if (!cardDrag.moved && Math.sqrt((e.clientX - cardDrag.x0) * (e.clientX - cardDrag.x0) + (e.clientY - cardDrag.y0) * (e.clientY - cardDrag.y0)) < 12) return;
+      cardDrag.moved = true;
+      var cell = pickCell(e.clientX, e.clientY);
+      if (cell) hoverFromCell(cell);
+    });
+
+    function endCard(e, cancelled) {
+      if (!cardDrag || cardDrag.id !== e.pointerId) return;
+      var d = cardDrag; cardDrag = null;
+      if (cancelled) return;
+      if (d.moved) {
+        var cell = pickCell(e.clientX, e.clientY);
+        if (cell) hoverFromCell(cell);
+        if (G.state === 'play' && !G.busy && G.selected === d.idx && G.hover) {
+          if (G.hoverValid) place(); else deny();
+        }
+      }
+    }
+    el.addEventListener('pointerup', function (e) { endCard(e, false); });
+    el.addEventListener('pointercancel', function (e) { endCard(e, true); });
+  }
+
+  /* ================= LOOP RENDER ================= */
+  function frame() {
+    var now = performance.now();
+    var dt = Math.min(0.1, (now - lastT) / 1000 || 0.016);
+    lastT = now; time += dt;
+    updateCamera(dt);
+    updateHeld(dt);
+    updateAnims(dt);
+    updateParticles(dt);
+    updateFly(dt);
+    var gp = 0.42 + 0.12 * Math.sin(time * 6);
+    ghostMatOk.opacity = gp; ghostMatBad.opacity = gp - 0.05;
+    renderer.render(scene, cam);
+  }
+
+  /* ================= BOOT ================= */
+  function bootFail(title, note, retry) {
+    $('boot-spin').style.display = 'none';
+    $('boot-msg').textContent = title;
+    $('boot-note').textContent = note || '';
+    $('boot-extra').hidden = false;
+    $('boot-retry').hidden = !retry;
+    $('boot-retry').onclick = function () { window.location.reload(); };
+  }
+
+  function wireUI() {
+    $('btn-sound').addEventListener('click', function () {
+      Sfx.on = !Sfx.on; store.set(K_SOUND, Sfx.on ? '1' : '0'); paintSoundBtn();
+      if (Sfx.on) Sfx.play('pick');
+    });
+    $('btn-start').addEventListener('click', function () { Sfx.ensure(); newGame(); });
+    $('btn-again').addEventListener('click', function () { newGame(); });
+    $('btn-peek').addEventListener('click', function () { hide(ovOver); });
+    $('btn-restart').addEventListener('click', function () {
+      if (G.state === 'play') show(ovConfirm);
+      else if (G.state === 'over') newGame();
+    });
+    $('btn-confirm-yes').addEventListener('click', function () { newGame(); });
+    $('btn-confirm-no').addEventListener('click', function () { hide(ovConfirm); });
+    for (var i = 0; i < 3; i++) bindCard(elCards[i], i);
+  }
+
+  function startGame() {
+    try { init3D(); }
+    catch (e) {
+      bootFail('WebGL nggak tersedia di browser ini.', 'Coba buka pakai Chrome versi baru dan pastikan akselerasi hardware nyala.', true);
+      return;
+    }
+    G.board = BB.newBoard();
+    G.pieces = BB.makeSet(G.board, rng);
+    G.state = 'start';
+    renderCards(); paintHUD(false);
+    hide(elBoot);
+    $('start-best').hidden = !(G.best > 0);
+    $('start-best').textContent = 'Rekor kamu: ' + fmt(G.best);
+    show(ovStart);
+  }
+
+  function boot() {
+    wireUI(); paintSoundBtn();
+    var i = 0;
+    function tryNext() {
+      if (i >= CDNS.length) {
+        bootFail('Mesin 3D gagal dimuat. Cek koneksi internet, terus coba lagi.',
+          'Setelah pernah kebuka sekali, browser biasanya nyimpen cadangannya jadi bisa main tanpa internet.', true);
+        return;
+      }
+      var url = CDNS[i++];
+      import(url).then(function (m) {
+        if (!m || !m.WebGLRenderer) throw new Error('modul tidak lengkap');
+        T = m;
+        startGame();
+      }).catch(function () { tryNext(); });
+    }
+    tryNext();
+  }
+
+  /* Jembatan kecil buat ngecek game dari luar (dipakai saat ngetes). */
+  window.__bb3d = {
+    state: function () {
+      return {
+        state: G.state, score: G.score, best: G.best, combo: G.combo, selected: G.selected,
+        hover: G.hover ? { r: G.hover.r, c: G.hover.c } : null, hoverValid: G.hoverValid, busy: G.busy,
+        board: (G.board || BB.newBoard()).map(function (row) { return row.slice(); }),
+        pieces: (G.pieces || []).map(function (p) { return { id: p.shape.id, rows: p.shape.rows, cols: p.shape.cols, color: p.color, used: p.used }; })
+      };
+    },
+    cellToScreen: function (r, c) {
+      var v = new T.Vector3(cellX(c), cellY(r), 0.21).project(cam);
+      return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+    },
+    fitCell: function (idx) {
+      var p = G.pieces[idx];
+      if (!p || p.used) return null;
+      var pos = BB.findAnyPlacement(G.board, p.shape);
+      if (!pos) return null;
+      return { r: pos.r + Math.floor((p.shape.rows - 1) / 2), c: pos.c + Math.floor((p.shape.cols - 1) / 2), anchorR: pos.r, anchorC: pos.c };
+    },
+    boardForTest: function (rows) { G.board = rows.map(function (r) { return r.slice(); }); },
+    refresh: function () { syncBoard(null); },
+    forceOver: function (score) { if (typeof score === 'number') G.score = score; G.busy = false; G.selected = -1; gameOver(); },
+    look: function () { return { x: look.x, y: look.y, roll: look.roll }; },
+    probe: function () {
+      function proj(v) { var p = v.clone().project(cam); return { x: Math.round((p.x * 0.5 + 0.5) * window.innerWidth), y: Math.round((-p.y * 0.5 + 0.5) * window.innerHeight) }; }
+      function camPt(o) { var v = new T.Vector3(); o.getWorldPosition(v); return proj(v); }
+      return {
+        board: [proj(new T.Vector3(-HALF, HALF, 0.01)), proj(new T.Vector3(HALF, -HALF, 0.01))],
+        held: heldGroup.visible ? camPt(heldGroup) : null,
+        handR: handR.visible ? camPt(handR) : null,
+        handL: handL.visible ? camPt(handL) : null,
+        camPos: { x: +cam.position.x.toFixed(3), y: +cam.position.y.toFixed(3), z: +cam.position.z.toFixed(2) }
+      };
+    }
+  };
+
+  boot();
+
+})();
+</script>
+</body>
+</html>
